@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Banana Camel Simulator</title>
+    <style>
+        :root {
+            --primary: #f1c40f;
+            --secondary: #d35400;
+            --track: #dfd3c3;
+            --sand: #f4e4bc;
+            --dark: #2c3e50;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: #eef1f4;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            padding: 10px;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 900px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* Fixed Animation Track */
+        .track-labels {
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+            color: var(--secondary);
+            font-size: 0.9em;
+            margin-bottom: 5px;
+            padding: 0 45px;
+        }
+
+        .track-wrapper {
+            padding: 0 45px; 
+            background: var(--sand);
+            border-radius: 8px;
+            border-bottom: 4px solid var(--track);
+        }
+
+        .track-container {
+            height: 130px; /* Increased height for better clearance */
+            position: relative;
+        }
+
+        /* Camel Positioning */
+        #camel-group {
+            position: absolute;
+            bottom: 5px;
+            transition: left 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: translateX(-50%);
+            z-index: 20; /* Camel walks in front of stashes */
+            pointer-events: none;
+        }
+
+        .camel-icon { font-size: 50px; line-height: 1; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.2)); }
+
+        /* Consistent Stash Level */
+        .stash-marker {
+            position: absolute;
+            top: 15px; /* Locked to the top of the track area */
+            transform: translateX(-50%);
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .count-bubble {
+            background: white;
+            border: 2px solid var(--secondary);
+            border-radius: 15px;
+            padding: 2px 10px;
+            font-size: 14px;
+            font-weight: bold;
+            white-space: nowrap;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+            position: relative;
+            margin-bottom: 5px;
+        }
+
+        /* Triangle pointer for bubble */
+        .count-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -7px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-left: 6px solid transparent;
+            border-right: 6px solid transparent;
+            border-top: 6px solid var(--secondary);
+        }
+
+        .item-icon { font-size: 28px; line-height: 1; }
+
+        /* Dashboard */
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+
+        .stat-box {
+            background: var(--dark);
+            color: white;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .stat-box small { font-size: 0.7em; text-transform: uppercase; letter-spacing: 1px; opacity: 0.8; display: block; margin-bottom: 4px;}
+        .stat-box b { font-size: 1.6em; color: var(--primary); }
+
+        /* Main Content */
+        .main-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .panel {
+            background: #fdfdfd;
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid #eee;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow: hidden;
+        }
+
+        .panel h3 { margin: 0; font-size: 1em; color: var(--dark); border-bottom: 3px solid var(--primary); align-self: flex-start; padding-bottom: 2px; margin-bottom: 5px;}
+
+        .input-row { display: flex; align-items: center; justify-content: space-between; font-size: 0.9em;}
+        input { width: 90px; padding: 8px; border: 1px solid #ccc; border-radius: 5px; font-weight: bold; }
+
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; }
+        button { padding: 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: all 0.2s; text-transform: uppercase; font-size: 0.85em; }
+        .btn-primary { background: var(--secondary); color: white; grid-column: span 2; font-size: 1em;}
+        .btn-utility { background: #95a5a6; color: white; }
+        .btn-reset { background: #c0392b; color: white; grid-column: span 2; margin-top: 5px;}
+        button:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+        button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+        .scroll-area { overflow-y: auto; flex: 1; border: 1px solid #f0f0f0; border-radius: 6px; background: white;}
+        table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+        th { text-align: left; background: #f8f9fa; padding: 10px; position: sticky; top: 0; border-bottom: 2px solid #eee; }
+        td { padding: 10px; border-bottom: 1px solid #f1f1f1; }
+
+        .msg { padding: 10px; border-radius: 6px; font-weight: bold; font-size: 0.95em; text-align: center; min-height: 1.2em;}
+        .err { background: #ffdada; color: #a30000; border: 1px solid #f5c6cb; }
+        .suc { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div style="text-align: center;"><h2 style="margin:0; color: var(--secondary);">Camel 🐪 and Banana 🍌</h2></div>
+
+    <!-- Labels moved outside for no overlap -->
+    <div class="track-labels">
+        <span>0 km</span>
+        <span>1000 km</span>
+    </div>
+
+    <div class="track-wrapper">
+        <div class="track-container" id="track">
+            <div id="stash-layer"></div>
+            <div id="camel-group"><div class="camel-icon">🐫</div></div>
+        </div>
+    </div>
+
+    <div class="dashboard">
+        <div class="stat-box"><small>Current Position</small><b id="d-pos">0 km</b></div>
+        <div class="stat-box"><small>At Market</small><b id="d-market">0</b></div>
+        <div class="stat-box"><small>Total Consumed</small><b id="d-consumed">0</b></div>
+    </div>
+
+    <div class="main-layout">
+        <div class="panel">
+            <h3>Trip Planner</h3>
+            <div class="input-row">
+                <label>Target Position (km):</label>
+                <input type="number" id="in-dist" value="200" min="0" max="1000">
+            </div>
+            <div class="input-row">
+                <label>Load to Carry:</label>
+                <input type="number" id="in-load" value="1000" min="0" max="1000">
+            </div>
+            <div id="feedback" class="msg"></div>
+            <div class="btn-grid">
+                <button class="btn-primary" onclick="processMove()">Start Trip</button>
+                <button class="btn-utility" id="u-btn" onclick="undo()">Undo</button>
+                <button class="btn-utility" id="r-btn" onclick="redo()">Redo</button>
+                <button class="btn-reset" onclick="resetSim()">Reset All</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>Stash Locations</h3>
+            <div class="scroll-area">
+                <table>
+                    <thead><tr><th>Location</th><th>Bananas</th></tr></thead>
+                    <tbody id="stash-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let state = { pos: 0, inventory: { 0: 3000 }, consumed: 0 };
+    let undoStack = [];
+    let redoStack = [];
+
+    function updateUI() {
+        document.getElementById('d-pos').innerText = state.pos + " km";
+        document.getElementById('d-market').innerText = state.inventory[1000] || 0;
+        document.getElementById('d-consumed').innerText = state.consumed;
+        document.getElementById('camel-group').style.left = (state.pos / 10) + "%";
+
+        const layer = document.getElementById('stash-layer');
+        layer.innerHTML = '';
+        
+        Object.keys(state.inventory).forEach(km => {
+            const count = state.inventory[km];
+            if (count > 0) {
+                const marker = document.createElement('div');
+                marker.className = 'stash-marker';
+                marker.style.left = (km / 10) + "%";
+                marker.innerHTML = `
+                    <div class="count-bubble">${count}</div>
+                    <div class="item-icon">🍌</div>
+                `;
+                layer.appendChild(marker);
+            }
+        });
+
+        const tbody = document.getElementById('stash-body');
+        tbody.innerHTML = '';
+        Object.keys(state.inventory).sort((a,b)=>a-b).forEach(k => {
+            if(state.inventory[k] > 0) {
+                const row = tbody.insertRow();
+                row.insertCell(0).innerText = k + " km";
+                row.insertCell(1).innerText = state.inventory[k];
+            }
+        });
+
+        document.getElementById('u-btn').disabled = undoStack.length === 0;
+        document.getElementById('r-btn').disabled = redoStack.length === 0;
+    }
+
+    function processMove() {
+        const target = parseInt(document.getElementById('in-dist').value);
+        const load = parseInt(document.getElementById('in-load').value);
+        const currentInv = state.inventory[state.pos] || 0;
+
+        if (isNaN(target) || isNaN(load)) return;
+        if (target < 0 || target > 1000) return showMsg("Out of bounds (0-1000)", true);
+        if (target === state.pos) return showMsg("Already there!", true);
+        if (load > 1000) return showMsg("Max carry is 1000", true);
+        if (load > currentInv) return showMsg(`Only ${currentInv} bananas available`, true);
+        
+        const dist = Math.abs(target - state.pos);
+        if (load < dist) return showMsg(`Need ${dist} bananas for fuel!`, true);
+
+        undoStack.push(JSON.parse(JSON.stringify(state)));
+        redoStack = [];
+
+        state.inventory[state.pos] -= load;
+        state.consumed += dist;
+        const arriving = load - dist;
+        state.pos = target;
+        state.inventory[target] = (state.inventory[target] || 0) + arriving;
+
+        showMsg(`Arrived with ${arriving} 🍌`, false);
+        updateUI();
+    }
+
+    function showMsg(m, isErr) {
+        const fb = document.getElementById('feedback');
+        fb.className = "msg " + (isErr ? "err" : "suc");
+        fb.innerText = m;
+    }
+
+    function undo() {
+        if (undoStack.length === 0) return;
+        redoStack.push(JSON.parse(JSON.stringify(state)));
+        state = undoStack.pop();
+        updateUI();
+    }
+
+    function redo() {
+        if (redoStack.length === 0) return;
+        undoStack.push(JSON.parse(JSON.stringify(state)));
+        state = redoStack.pop();
+        updateUI();
+    }
+
+    function resetSim() {
+        if(!confirm("Start over?")) return;
+        state = { pos: 0, inventory: { 0: 3000 }, consumed: 0 };
+        undoStack = []; redoStack = [];
+        document.getElementById('feedback').innerText = '';
+        updateUI();
+    }
+
+    updateUI();
+</script>
+</body>
+</html>
